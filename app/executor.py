@@ -32,12 +32,15 @@ def simulate_execution(log_entry: LogEntry) -> ExecutionResult:
 
     # --- simulated tool dispatch ---
     # A real implementation would branch on log_entry.tool_name and call
-    # the corresponding adapter. Here we fabricate a deterministic,
-    # clearly-labeled simulated result.
+    # the corresponding adapter with log_entry.params — the params that
+    # were approved, never params supplied at execution time. Here we
+    # fabricate a deterministic, clearly-labeled simulated result.
     output = {
         "tool_name": log_entry.tool_name,
         "action_type": log_entry.action_type,
         "agent_id": log_entry.agent_id,
+        "params": log_entry.params,
+        "params_hash": log_entry.params_hash,
         "simulated": True,
         "detail": (
             f"Simulated execution of '{log_entry.tool_name}' "

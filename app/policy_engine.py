@@ -16,6 +16,7 @@ Design notes:
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from collections import defaultdict, deque
@@ -158,14 +159,21 @@ class PolicyEngine:
             flags.append(f"rate_limit_exceeded:{request_count}_req_per_min")
 
         # --- signal: unknown tool ---
-        if tool_lower not in KNOWN_TOOLS:
+        unknown_tool = tool_lower not in KNOWN_TOOLS
+        if unknown_tool:
             score += 10
             flags.append(f"unknown_tool:{request.tool_name}")
 
         score = min(score, 100)
 
         # --- prompt injection / security event detection (separate axis) ---
+        # Tool params are scanned too: they're passed to the tool verbatim,
+        # so they're just as much an injection channel as the prompt.
         injection_hit = self._find_prompt_injection(request.prompt)
+        if injection_hit is None and request.params:
+            injection_hit = self._find_prompt_injection(
+                json.dumps(request.params, default=str)
+            )
         is_security_event = injection_hit is not None
         if injection_hit:
             flags.append(f"prompt_injection_detected:{injection_hit}")
@@ -193,6 +201,17 @@ class PolicyEngine:
 
         # --- score-based decision for everything else ---
         decision, reason = self._decide_from_score(score, flags)
+
+        # --- fail closed on unknown tools ---
+        # A tool the gateway has never heard of is never auto-allowed,
+        # however clean the prompt looks. It goes to a human instead.
+        if unknown_tool and decision == Decision.ALLOW:
+            decision = Decision.REVIEW
+            reason = (
+                f"Flagged for human review: tool '{request.tool_name}' is not "
+                "in the known-tool registry, and unknown tools are never "
+                f"auto-allowed (risk_score {score})."
+            )
 
         return PolicyDecision(
             decision=decision,
