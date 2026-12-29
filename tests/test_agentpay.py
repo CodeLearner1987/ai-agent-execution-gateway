@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app import agentpay
 
@@ -13,6 +14,8 @@ class AgentPayTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.db_patch = patch.object(agentpay, "DB_PATH", Path(self.temp.name) / "agentpay.db")
         self.db_patch.start()
+        registered = agentpay.register_agent(agentpay.AgentRegistration(agent_id="agent-test"))
+        self.agent_token = registered["agent_token"]
 
     def tearDown(self):
         self.db_patch.stop()
@@ -27,8 +30,16 @@ class AgentPayTests(unittest.TestCase):
             idempotency_key=key,
         )
 
+    def test_agent_credential_authentication(self):
+        self.assertEqual(
+            agentpay.require_agent("agent-test", self.agent_token),
+            "agent-test",
+        )
+        with self.assertRaises(HTTPException):
+            agentpay.require_agent("agent-test", "wrong-token-value-which-is-long-enough")
+
     def test_create_and_approve(self):
-        created = agentpay.create_payment(self.payload())
+        created = agentpay.create_payment(self.payload(), "agent-test")
         self.assertEqual(created["status"], "REQUESTED")
         approved = agentpay.approve_payment(
             created["payment_id"], agentpay.PaymentReview(note="Reviewed")
@@ -37,26 +48,37 @@ class AgentPayTests(unittest.TestCase):
         self.assertEqual(approved["execution_status"], "NOT_SUBMITTED")
 
     def test_duplicate_idempotency_key_returns_same_payment(self):
-        first = agentpay.create_payment(self.payload())
-        second = agentpay.create_payment(self.payload())
+        first = agentpay.create_payment(self.payload(), "agent-test")
+        second = agentpay.create_payment(self.payload(), "agent-test")
         self.assertEqual(first["payment_id"], second["payment_id"])
 
     def test_idempotency_key_cannot_change_payment(self):
-        agentpay.create_payment(self.payload())
+        agentpay.create_payment(self.payload(), "agent-test")
         with self.assertRaises(HTTPException) as error:
-            agentpay.create_payment(self.payload(amount="6.00"))
+            agentpay.create_payment(self.payload(amount="6.00"), "agent-test")
         self.assertEqual(error.exception.status_code, 409)
 
+    def test_agent_cannot_impersonate_another_agent_id(self):
+        with self.assertRaises(HTTPException) as error:
+            agentpay.create_payment(self.payload(), "different-agent")
+        self.assertEqual(error.exception.status_code, 403)
+
     def test_rejected_payment_cannot_be_approved(self):
-        created = agentpay.create_payment(self.payload())
+        created = agentpay.create_payment(self.payload(), "agent-test")
         agentpay.reject_payment(created["payment_id"], agentpay.PaymentReview())
         with self.assertRaises(HTTPException) as error:
             agentpay.approve_payment(created["payment_id"], agentpay.PaymentReview())
         self.assertEqual(error.exception.status_code, 409)
 
     def test_invalid_address_rejected(self):
-        with self.assertRaises(ValueError):
-            self.payload().model_copy(update={"recipient": "not-an-address"})
+        with self.assertRaises(ValidationError):
+            agentpay.PaymentCreate(
+                agent_id="agent-test",
+                recipient="not-an-address",
+                amount="5.00",
+                purpose="Test payment",
+                idempotency_key="idem-key-invalid",
+            )
 
 
 if __name__ == "__main__":
