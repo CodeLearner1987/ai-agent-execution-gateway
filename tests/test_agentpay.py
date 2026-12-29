@@ -49,7 +49,7 @@ class AgentPayTests(unittest.TestCase):
 
     def test_payment_persists_across_database_connections(self):
         created = agentpay.create_payment(self.payload(), "agent-test")
-        listed = agentpay.list_payments()
+        listed = agentpay.list_payments(status=None, limit=100)
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0]["payment_id"], created["payment_id"])
 
