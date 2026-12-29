@@ -1,0 +1,63 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi import HTTPException
+
+from app import agentpay
+
+
+class AgentPayTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db_patch = patch.object(agentpay, "DB_PATH", Path(self.temp.name) / "agentpay.db")
+        self.db_patch.start()
+
+    def tearDown(self):
+        self.db_patch.stop()
+        self.temp.cleanup()
+
+    def payload(self, key="idem-key-0001", amount="5.00"):
+        return agentpay.PaymentCreate(
+            agent_id="agent-test",
+            recipient="0x0000000000000000000000000000000000000001",
+            amount=amount,
+            purpose="Test payment for completed task",
+            idempotency_key=key,
+        )
+
+    def test_create_and_approve(self):
+        created = agentpay.create_payment(self.payload())
+        self.assertEqual(created["status"], "REQUESTED")
+        approved = agentpay.approve_payment(
+            created["payment_id"], agentpay.PaymentReview(note="Reviewed")
+        )
+        self.assertEqual(approved["status"], "APPROVED")
+        self.assertEqual(approved["execution_status"], "NOT_SUBMITTED")
+
+    def test_duplicate_idempotency_key_returns_same_payment(self):
+        first = agentpay.create_payment(self.payload())
+        second = agentpay.create_payment(self.payload())
+        self.assertEqual(first["payment_id"], second["payment_id"])
+
+    def test_idempotency_key_cannot_change_payment(self):
+        agentpay.create_payment(self.payload())
+        with self.assertRaises(HTTPException) as error:
+            agentpay.create_payment(self.payload(amount="6.00"))
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_rejected_payment_cannot_be_approved(self):
+        created = agentpay.create_payment(self.payload())
+        agentpay.reject_payment(created["payment_id"], agentpay.PaymentReview())
+        with self.assertRaises(HTTPException) as error:
+            agentpay.approve_payment(created["payment_id"], agentpay.PaymentReview())
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_invalid_address_rejected(self):
+        with self.assertRaises(ValueError):
+            self.payload().model_copy(update={"recipient": "not-an-address"})
+
+
+if __name__ == "__main__":
+    unittest.main()
