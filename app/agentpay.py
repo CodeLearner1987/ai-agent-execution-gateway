@@ -65,6 +65,10 @@ def _connect() -> Iterator[sqlite3.Connection]:
         """)
         conn.commit()
         yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -171,6 +175,15 @@ def register_agent(payload: AgentRegistration) -> dict:
         raise HTTPException(status_code=409, detail="agent_id already exists") from None
     # The plaintext credential is returned exactly once and is never stored.
     return {"agent_id": payload.agent_id, "agent_token": token, "status": "ACTIVE"}
+
+
+@router.get("/admin/agents", dependencies=[Depends(require_admin)])
+def list_agents() -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT agent_id, active, created_at, revoked_at FROM agentpay_agents ORDER BY created_at DESC"
+        ).fetchall()
+    return [_public(row) for row in rows]
 
 
 @router.post("/admin/agents/{agent_id}/revoke", dependencies=[Depends(require_admin)])
