@@ -47,6 +47,21 @@ class AgentPayTests(unittest.TestCase):
         self.assertEqual(approved["status"], "APPROVED")
         self.assertEqual(approved["execution_status"], "NOT_SUBMITTED")
 
+    def test_payment_persists_across_database_connections(self):
+        created = agentpay.create_payment(self.payload(), "agent-test")
+        listed = agentpay.list_payments()
+        self.assertEqual(len(listed), 1)
+        self.assertEqual(listed[0]["payment_id"], created["payment_id"])
+
+    def test_agent_registry_lists_and_revokes_credentials(self):
+        agents = agentpay.list_agents()
+        self.assertEqual(agents[0]["agent_id"], "agent-test")
+        self.assertEqual(agents[0]["active"], 1)
+        revoked = agentpay.revoke_agent("agent-test")
+        self.assertEqual(revoked["status"], "REVOKED")
+        with self.assertRaises(HTTPException):
+            agentpay.require_agent("agent-test", self.agent_token)
+
     def test_duplicate_idempotency_key_returns_same_payment(self):
         first = agentpay.create_payment(self.payload(), "agent-test")
         second = agentpay.create_payment(self.payload(), "agent-test")
