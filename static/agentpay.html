@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentPay Control Center</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17212b;background:#f4f6f8;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}.shell{max-width:1320px;margin:auto;padding:28px 24px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;border-radius:12px;background:#142b43;color:white;display:grid;place-items:center;font-weight:800}
+h1{font-size:21px;margin:0;letter-spacing:-.5px} .sub{font-size:12px;color:#687786;margin-top:3px}
+.pill{border:1px solid #d7dee5;border-radius:99px;padding:7px 11px;font-size:11px;font-weight:700;letter-spacing:.06em;background:#fff}
+.pill.test{color:#805b00;background:#fff8e5;border-color:#f0dfaa}
+.topbar{display:flex;align-items:center;gap:10px}.btn{border:1px solid #cbd4dc;background:#fff;color:#263746;padding:9px 13px;border-radius:8px;font-weight:650;cursor:pointer;font-size:12px}.btn.primary{background:#173b5b;color:#fff;border-color:#173b5b}.btn.good{background:#e9f5ef;color:#17633c;border-color:#c8e5d4}.btn.bad{background:#fff0ee;color:#a32d22;border-color:#f0d0cb}.btn:disabled{opacity:.45;cursor:not-allowed}
+.notice{padding:12px 15px;border:1px solid #e4d7aa;background:#fff9e9;border-radius:10px;color:#725a18;font-size:12px;margin-bottom:20px}
+.login{display:flex;gap:10px;align-items:end;flex-wrap:wrap;background:white;border:1px solid #e0e6eb;padding:16px;border-radius:12px;margin-bottom:20px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:180px;flex:1}.field label{font-size:11px;color:#647482;font-weight:700}.field input,.field select{width:100%;padding:10px 11px;border:1px solid #d5dde4;border-radius:8px;background:white;color:#182630;font:inherit;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
+.metric,.panel{background:#fff;border:1px solid #e1e7ec;border-radius:12px}.metric{padding:17px}.metric .k{font-size:11px;color:#70808d;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.metric .v{font-size:27px;font-weight:750;margin-top:8px;letter-spacing:-1px}.metric .hint{font-size:11px;color:#84919b;margin-top:4px}
+.columns{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:16px}.panel{padding:18px;min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.panel h2{font-size:14px;margin:0}.muted{font-size:11px;color:#788691}
+table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;color:#778591;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:10px 8px;border-bottom:1px solid #e8edf1}td{padding:12px 8px;border-bottom:1px solid #edf1f4;vertical-align:middle}tr:last-child td{border-bottom:0}.empty{text-align:center;color:#87939c;padding:28px 10px}
+.status{display:inline-block;border-radius:99px;padding:4px 8px;font-size:10px;font-weight:750;background:#f0f2f4;color:#56636e}.status.REQUESTED{background:#fff5dd;color:#815b00}.status.APPROVED{background:#e8f5ed;color:#17623b}.status.REJECTED{background:#fcecea;color:#a22c23}
+.row-actions{display:flex;gap:5px;flex-wrap:wrap}.row-actions .btn{padding:6px 8px;font-size:10px}
+.agent-form{display:flex;gap:8px;margin-bottom:12px}.agent-form input{min-width:0;flex:1;padding:9px;border:1px solid #d5dde4;border-radius:8px;font:inherit;font-size:12px}
+#message{font-size:12px;color:#506270;min-height:18px;margin:12px 0}.danger{color:#a32d22!important}.credential{font-family:ui-monospace,monospace;font-size:11px;overflow-wrap:anywhere;background:#f4f6f8;padding:8px;border-radius:6px;margin-top:8px}
+footer{margin-top:18px;color:#84919b;font-size:10px}
+@media(max-width:850px){.metrics{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}
+@media(max-width:520px){.shell{padding:18px 12px 40px}header{align-items:flex-start}.topbar{flex-direction:column;align-items:flex-end}.metrics{gap:8px}.metric{padding:13px}.metric .v{font-size:22px}.panel{padding:13px}.scroll{overflow:auto}table{min-width:560px}}
+</style>
+</head>
+<body><div class="shell">
+<header><div class="brand"><div class="mark">AP</div><div><h1>AgentPay Control Center</h1><div class="sub">Payment authorization · agent administration · audit visibility</div></div></div><div class="topbar"><span class="pill test">BASE SEPOLIA · TESTNET ONLY</span><button class="btn" id="logout" hidden>Lock session</button></div></header>
+<div class="notice"><b>Safety boundary:</b> approving a request does not send funds. Wallet signing, transaction broadcast, and settlement verification are not connected.</div>
+<section class="login" id="login"><div class="field"><label>ADMIN API KEY</label><input id="adminKey" type="password" autocomplete="off" placeholder="Enter AGENTPAY_ADMIN_API_KEY"></div><button class="btn primary" id="connect">Unlock dashboard</button></section>
+<div id="message">Dashboard locked. Enter the administrator key to load live API data.</div>
+<section class="metrics">
+<div class="metric"><div class="k">Payment requests</div><div class="v" id="mTotal">—</div><div class="hint">All recorded requests</div></div>
+<div class="metric"><div class="k">Awaiting review</div><div class="v" id="mPending">—</div><div class="hint">Require an administrator decision</div></div>
+<div class="metric"><div class="k">Approved</div><div class="v" id="mApproved">—</div><div class="hint">Authorized only · not submitted</div></div>
+<div class="metric"><div class="k">Active agents</div><div class="v" id="mAgents">—</div><div class="hint">Provisioned agent credentials</div></div>
+</section>
+<div class="columns">
+<section class="panel"><div class="panel-head"><h2>Payment requests</h2><button class="btn" id="refresh">Refresh</button></div><div class="scroll"><table><thead><tr><th>Request / Agent</th><th>Amount</th><th>Recipient</th><th>Status</th><th>Review</th></tr></thead><tbody id="payments"><tr><td colspan="5" class="empty">Connect to load payment requests.</td></tr></tbody></table></div></section>
+<section class="panel"><div class="panel-head"><h2>Agent registry</h2><span class="muted">Credentials shown once</span></div><div class="agent-form"><input id="newAgent" placeholder="New agent ID"><button class="btn primary" id="createAgent">Register</button></div><div class="scroll"><table><thead><tr><th>Agent</th><th>Created</th><th>Status</th><th></th></tr></thead><tbody id="agents"><tr><td colspan="4" class="empty">Connect to load agents.</td></tr></tbody></table></div><div id="newCredential"></div></section>
+</div>
+<footer>AgentPay MVP · Admin key remains in memory for this page session and is cleared when locked or reloaded. Use HTTPS in deployment.</footer>
+</div>
+<script>
+let adminKey="";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function message(s,bad=false){$("message").textContent=s;$("message").className=bad?"danger":""}
+async function api(path,options={}){const r=await fetch(path,{...options,headers:{"Authorization":"Bearer "+adminKey,"Content-Type":"application/json",...(options.headers||{})}});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.detail||("HTTP "+r.status));return data}
+function statusTag(s){return '<span class="status '+esc(s)+'">'+esc(s)+'</span>'}
+function short(s){s=String(s||"");return s.length>14?s.slice(0,8)+"…"+s.slice(-5):s}
+async function load(){if(!adminKey)return;try{const [payments,agents]=await Promise.all([api("/agentpay/admin/payments?limit=200"),api("/agentpay/admin/agents")]);$("mTotal").textContent=payments.length;$("mPending").textContent=payments.filter(x=>x.status==="REQUESTED").length;$("mApproved").textContent=payments.filter(x=>x.status==="APPROVED").length;$("mAgents").textContent=agents.filter(x=>x.active).length;
+$("payments").innerHTML=payments.length?payments.map(p=>'<tr><td><b>'+esc(short(p.payment_id))+'</b><div class="muted">'+esc(p.agent_id)+'</div></td><td><b>'+esc(p.amount)+' '+esc(p.asset)+'</b><div class="muted">'+esc(p.network)+'</div></td><td title="'+esc(p.recipient)+'">'+esc(short(p.recipient))+'</td><td>'+statusTag(p.status)+'</td><td>'+(p.status==="REQUESTED"?'<div class="row-actions"><button class="btn good" data-review="approve" data-id="'+esc(p.payment_id)+'">Approve</button><button class="btn bad" data-review="reject" data-id="'+esc(p.payment_id)+'">Reject</button></div>':'<span class="muted">Reviewed</span>')+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">No payment requests recorded.</td></tr>';
+$("agents").innerHTML=agents.length?agents.map(a=>'<tr><td><b>'+esc(a.agent_id)+'</b></td><td>'+esc((a.created_at||"").slice(0,10))+'</td><td>'+statusTag(a.active?"ACTIVE":"REVOKED")+'</td><td>'+(a.active?'<button class="btn bad" data-revoke="'+esc(a.agent_id)+'">Revoke</button>':'')+'</td></tr>').join(""):'<tr><td colspan="4" class="empty">No agents registered.</td></tr>';message("Live API data loaded · "+new Date().toLocaleTimeString());}catch(e){message("Load failed: "+e.message,true)}}
+$("connect").onclick=async()=>{adminKey=$("adminKey").value.trim();if(!adminKey){message("Enter the administrator key.",true);return}await load();if(!$("message").classList.contains("danger")){$("login").hidden=true;$("logout").hidden=false}};
+$("logout").onclick=()=>{adminKey="";$("adminKey").value="";$("login").hidden=false;$("logout").hidden=true;["mTotal","mPending","mApproved","mAgents"].forEach(x=>$(x).textContent="—");$("payments").innerHTML='<tr><td colspan="5" class="empty">Dashboard locked.</td></tr>';$("agents").innerHTML='<tr><td colspan="4" class="empty">Dashboard locked.</td></tr>';message("Session locked.")};
+$("refresh").onclick=load;
+$("createAgent").onclick=async()=>{const id=$("newAgent").value.trim();if(!id)return message("Enter an agent ID.",true);try{const a=await api("/agentpay/admin/agents",{method:"POST",body:JSON.stringify({agent_id:id})});$("newAgent").value="";$("newCredential").innerHTML='<div class="credential"><b>Copy this token now. It is shown only once.</b><br>'+esc(a.agent_token)+'</div>';message("Agent registered: "+a.agent_id);await load()}catch(e){message("Registration failed: "+e.message,true)}};
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;try{if(b.dataset.review){const action=b.dataset.review;const note=window.prompt(action==="approve"?"Approval note (optional):":"Reason for rejection:","");if(note===null)return;await api("/agentpay/admin/payments/"+encodeURIComponent(b.dataset.id)+"/"+action,{method:"POST",body:JSON.stringify({note})});message("Payment "+action+"d. No funds were sent.");await load()}if(b.dataset.revoke){if(!window.confirm("Revoke agent "+b.dataset.revoke+"?"))return;await api("/agentpay/admin/agents/"+encodeURIComponent(b.dataset.revoke)+"/revoke",{method:"POST"});message("Agent credential revoked.");await load()}}catch(err){message("Action failed: "+err.message,true)}});
+</script></body></html>
