@@ -7,8 +7,10 @@ separate from AgentPay payment authorization and review routes.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import database
@@ -42,6 +44,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(agentpay_router)
+
+
+@app.get("/agentpay/dashboard", include_in_schema=False)
+def agentpay_dashboard() -> FileResponse:
+    dashboard = Path(__file__).resolve().parent.parent / "static" / "agentpay.html"
+    return FileResponse(dashboard, media_type="text/html")
 
 
 @app.get("/health", tags=["meta"])
